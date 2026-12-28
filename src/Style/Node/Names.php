@@ -50,6 +50,7 @@ final class Names implements Node
                 return false;
             }
         }
+
         return false;
     }
 
@@ -61,6 +62,7 @@ final class Names implements Node
                 return $c;
             }
         }
+
         return null;
     }
 }

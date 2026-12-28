@@ -12,7 +12,8 @@ final class Numbers
     public static function isNumeric(string $v): bool
     {
         $num = '[a-zA-Z]*\d+[a-zA-Z]*';
-        return preg_match("/^\s*$num(?:\s*(?:[-–&,]|and)\s*$num)*\s*$/u", $v) === 1;
+
+        return 1 === preg_match("/^\s*$num(?:\s*(?:[-–&,]|and)\s*$num)*\s*$/u", $v);
     }
 
     /** A value is plural when it holds more than one number ("1-3", "2 & 5") or, for counts, a number > 1. */
@@ -24,7 +25,8 @@ final class Numbers
         // two or more numeric pieces (digits or roman numerals) separated by - – & , or a word ("and", "et")
         $v = str_replace('\\-', "\x00", $v);
         $pieces = preg_split('/\s*(?:[-–&,]|\s\p{L}+\s)+\s*/u', trim($v), -1, PREG_SPLIT_NO_EMPTY);
-        $isNumber = static fn (string $p) => preg_match('/^[a-zA-Z]*\d+[a-zA-Z]*$|^[ivxlcdm]+$/i', $p) === 1;
+        $isNumber = static fn (string $p) => 1 === preg_match('/^[a-zA-Z]*\d+[a-zA-Z]*$|^[ivxlcdm]+$/i', $p);
+
         return count($pieces) >= 2 && $isNumber($pieces[0]) && $isNumber($pieces[1]);
     }
 
@@ -41,6 +43,7 @@ final class Numbers
                 $n -= $v;
             }
         }
+
         return $out;
     }
 
@@ -53,16 +56,18 @@ final class Numbers
             '/(?<![\w\x00])([a-zA-Z]*)(\d+)\s*(?:-+|–)\s*\1(\d+)(?![\w\x00])/u',
             static function ($m) use ($format, $delimiter) {
                 [$all, $prefix, $a, $b] = $m;
-                if ($format === null) {
-                    return $prefix . $a . $delimiter . $prefix . $b;
+                if (null === $format) {
+                    return $prefix.$a.$delimiter.$prefix.$b;
                 }
                 $collapsed = self::collapse($a, $b, $format);
-                return $collapsed === null ? $all : $prefix . $a . $delimiter . $prefix . $collapsed;
+
+                return null === $collapsed ? $all : $prefix.$a.$delimiter.$prefix.$collapsed;
             },
             $value,
         ) ?? $value;
         // roman numeral ranges
-        $value = preg_replace('/\b([ivxlcdm]+)\s*(?:-+|–)\s*([ivxlcdm]+)\b/i', '$1' . $delimiter . '$2', $value) ?? $value;
+        $value = preg_replace('/\b([ivxlcdm]+)\s*(?:-+|–)\s*([ivxlcdm]+)\b/i', '$1'.$delimiter.'$2', $value) ?? $value;
+
         return str_replace("\x00", '-', $value);
     }
 
@@ -71,7 +76,7 @@ final class Numbers
     {
         // expand abbreviated second numbers first: 321-8 → 321-328
         if (strlen($b) < strlen($a)) {
-            $b = substr($a, 0, strlen($a) - strlen($b)) . $b;
+            $b = substr($a, 0, strlen($a) - strlen($b)).$b;
         }
         if ((int) $b <= (int) $a) {
             return null;
@@ -82,12 +87,13 @@ final class Numbers
         $minimal = static function (string $a, string $b, int $keep): string {
             $i = 0;
             while ($i < strlen($a) - 1 && $a[$i] === $b[$i]) {
-                $i++;
+                ++$i;
             }
             $tail = substr($b, $i);
             if (strlen($tail) < $keep && strlen($b) >= $keep) {
                 $tail = substr($b, -$keep);
             }
+
             return $tail;
         };
 
@@ -103,28 +109,31 @@ final class Numbers
     private static function chicago15(string $a, string $b, \Closure $minimal): string
     {
         $n = (int) $a;
-        if ($n < 100 || $n % 100 === 0) {
+        if ($n < 100 || 0 === $n % 100) {
             return $b;
         }
         if ($n % 100 < 10) {
             return $minimal($a, $b, 1);
         }
-        if (strlen($a) === 4) {
+        if (4 === strlen($a)) {
             $m = $minimal($a, $b, 2);
+
             return strlen($m) >= 3 ? $b : $m;
         }
+
         return $minimal($a, $b, 2);
     }
 
     private static function chicago16(string $a, string $b, \Closure $minimal): string
     {
         $n = (int) $a;
-        if ($n < 100 || $n % 100 === 0) {
+        if ($n < 100 || 0 === $n % 100) {
             return $b;
         }
         if ($n % 100 < 10) {
             return $minimal($a, $b, 1);
         }
+
         return $minimal($a, $b, 2);
     }
 }

@@ -30,7 +30,6 @@ final class Style
     #[Children([Macro::class])] public private(set) array $macros = [];
     #[Child] public private(set) ?Citation $citation = null;
     #[Child] public private(set) ?Bibliography $bibliography = null;
-
     /** @var array<string, Macro>|null */
     private ?array $macrosByName = null;
 

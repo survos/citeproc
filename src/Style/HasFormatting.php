@@ -27,7 +27,6 @@ trait HasFormatting
     #[Attr] public private(set) bool $quotes = false;
     #[Attr('strip-periods')] public private(set) bool $stripPeriods = false;
     #[Attr('text-case')] public private(set) ?TextCase $textCase = null;
-
     public Formatting $formatting {
         get => new Formatting(
             $this->prefix, $this->suffix, $this->fontStyle, $this->fontVariant, $this->fontWeight,

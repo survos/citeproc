@@ -25,22 +25,24 @@ final readonly class Fixture
         foreach ($m as [, $key, $value]) {
             $sections[$key] = $value;
         }
+
         return new self(basename($file, '.txt'), $sections);
     }
 
     public static function directory(): string
     {
-        return dirname(__DIR__, 2) . '/var/test-suite/processor-tests/humans';
+        return dirname(__DIR__, 2).'/var/test-suite/processor-tests/humans';
     }
 
     /** @return array<string,string> name => path */
     public static function all(): array
     {
         $out = [];
-        foreach (glob(self::directory() . '/*.txt') ?: [] as $f) {
+        foreach (glob(self::directory().'/*.txt') ?: [] as $f) {
             $out[basename($f, '.txt')] = $f;
         }
         ksort($out);
+
         return $out;
     }
 
@@ -63,8 +65,9 @@ final readonly class Fixture
             }
         }
         if (!in_array($this->mode(), ['citation', 'bibliography'], true)) {
-            return 'mode ' . $this->mode();
+            return 'mode '.$this->mode();
         }
+
         return null;
     }
 
@@ -72,13 +75,15 @@ final readonly class Fixture
     {
         $items = json_decode($this->sections['INPUT'] ?? '[]', true, flags: JSON_THROW_ON_ERROR);
         $cp = new CiteProc($this->sections['CSL']);
-        if ($this->mode() === 'bibliography') {
+        if ('bibliography' === $this->mode()) {
             return $cp->bibliography($items);
         }
         if (isset($this->sections['CITATION-ITEMS'])) {
             $citations = json_decode($this->sections['CITATION-ITEMS'], true, flags: JSON_THROW_ON_ERROR);
+
             return implode("\n", array_map(static fn (array $c) => $cp->citation($c, $items), $citations));
         }
+
         return $cp->citation(array_map(static fn (array $i) => ['id' => $i['id'] ?? ''], $items), $items);
     }
 }

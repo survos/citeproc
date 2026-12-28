@@ -25,7 +25,6 @@ trait HasNameOptions
     #[Attr('initialize-with')] public private(set) ?string $initializeWith = null;
     #[Attr('name-as-sort-order')] public private(set) ?NameAsSortOrder $nameAsSortOrder = null;
     #[Attr('sort-separator')] public private(set) ?string $sortSeparator = null;
-
     private function buildNameOptions(?string $delimiter, ?NameForm $form): NameOptions
     {
         return new NameOptions(

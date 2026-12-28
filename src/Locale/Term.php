@@ -35,7 +35,7 @@ final class Term
 
     public static function keyFor(string $name, TermForm $form, ?string $genderForm = null): string
     {
-        return $name . '/' . $form->value . ($genderForm ? '/' . $genderForm : '');
+        return $name.'/'.$form->value.($genderForm ? '/'.$genderForm : '');
     }
 
     /** @param class-string<Single|Multiple> $class */
@@ -43,11 +43,11 @@ final class Term
     {
         $elements = array_filter($this->content, is_object(...));
 
-        if ($elements === []) {
+        if ([] === $elements) {
             $text = implode('', $this->content);
 
             // <term name="x">\n</term> is an empty term; other surrounding space (" [et al.]") is significant
-            return trim($text) === '' ? '' : $text;
+            return '' === trim($text) ? '' : $text;
         }
 
         return array_find($elements, static fn (object $c) => $c instanceof $class)->text ?? '';

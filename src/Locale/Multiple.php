@@ -12,7 +12,6 @@ final class Multiple
 {
     /** @var list<string> whitespace is significant: French quotes carry no-break spaces */
     #[MixedContent(preserveWhitespace: true)] public private(set) array $content = [];
-
     public string $text {
         get => implode('', $this->content);
     }

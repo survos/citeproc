@@ -26,20 +26,22 @@ final class Out
     /** @param list<Out|string|null> $parts */
     public static function of(array $parts, ?Formatting $formatting = null, string $delimiter = ''): ?self
     {
-        $parts = array_values(array_filter($parts, static fn ($p) => $p !== null && $p !== '' && !($p instanceof self && $p->isEmpty())));
-        if ($parts === []) {
+        $parts = array_values(array_filter($parts, static fn ($p) => null !== $p && '' !== $p && !($p instanceof self && $p->isEmpty())));
+        if ([] === $parts) {
             return null;
         }
+
         return new self($parts, $formatting ?? new Formatting(), $delimiter);
     }
 
     public function isEmpty(): bool
     {
         foreach ($this->parts as $p) {
-            if ($p instanceof self ? !$p->isEmpty() : $p !== '') {
+            if ($p instanceof self ? !$p->isEmpty() : '' !== $p) {
                 return false;
             }
         }
+
         return true;
     }
 
@@ -47,7 +49,8 @@ final class Out
     public function plain(): string
     {
         $inner = implode($this->delimiter, array_map(static fn ($p) => $p instanceof self ? $p->plain() : $p, $this->parts));
-        return $inner === '' ? '' : $this->formatting->prefix . $inner . $this->formatting->suffix;
+
+        return '' === $inner ? '' : $this->formatting->prefix.$inner.$this->formatting->suffix;
     }
 
     /** @param callable(string): string $fn */
@@ -61,6 +64,7 @@ final class Out
             static fn ($p) => $p instanceof self ? $p->mapStrings($fn, $respectNoCase) : $fn($p),
             $this->parts,
         );
+
         return $copy;
     }
 }

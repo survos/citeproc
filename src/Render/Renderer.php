@@ -44,6 +44,7 @@ final class Renderer
             }
             $parts[] = $this->node($n, $ctx);
         }
+
         return Out::of($parts, null, $delimiter);
     }
 
@@ -64,39 +65,41 @@ final class Renderer
     /** Apply strip-periods and text-case to the content, then wrap it with the element's formatting and affixes. */
     public function decorate(?Out $out, Formatting $f, Context $ctx): ?Out
     {
-        if ($out === null || $out->isEmpty()) {
+        if (null === $out || $out->isEmpty()) {
             return null;
         }
         if ($f->stripPeriods) {
             $out = $out->mapStrings(static fn (string $s) => str_replace('.', '', $s), false);
         }
-        if ($f->textCase !== null) {
+        if (null !== $f->textCase) {
             $out = TextCaser::apply($out, $f->textCase, $ctx->english());
         }
         if ($f->isEmpty()) {
             return $out;
         }
+
         return new Out([$out], $f);
     }
 
     private function text(Node\Text $t, Context $ctx): ?Out
     {
         $out = null;
-        if ($t->variable !== null) {
-            $ctx->called++;
+        if (null !== $t->variable) {
+            ++$ctx->called;
             $out = $this->variable($t->variable, $t->form, $ctx);
-            if ($out !== null) {
+            if (null !== $out) {
                 $ctx->markRendered($t->variable);
             }
-        } elseif ($t->macro !== null) {
+        } elseif (null !== $t->macro) {
             $macro = $this->style->macro($t->macro);
-            $out = $macro === null ? null : $this->nodes($macro->children, $ctx);
-        } elseif ($t->term !== null) {
+            $out = null === $macro ? null : $this->nodes($macro->children, $ctx);
+        } elseif (null !== $t->term) {
             $s = $ctx->locale->term($t->term, $t->form, $t->plural);
-            $out = $s === null || $s === '' ? null : new Out([$s]);
-        } elseif ($t->value !== null) {
-            $out = $t->value === '' ? null : new Out([$t->value]);
+            $out = null === $s || '' === $s ? null : new Out([$s]);
+        } elseif (null !== $t->value) {
+            $out = '' === $t->value ? null : new Out([$t->value]);
         }
+
         return $this->decorate($out, $t->formatting, $ctx);
     }
 
@@ -107,16 +110,17 @@ final class Renderer
             return null;
         }
         $value = $this->variableValue($name, $form, $ctx);
-        if ($value === null || $value === '') {
+        if (null === $value || '' === $value) {
             return null;
         }
-        if ($name === 'page' || ($name === 'locator' && ($ctx->cite['label'] ?? 'page') === 'page')) {
+        if ('page' === $name || ('locator' === $name && ($ctx->cite['label'] ?? 'page') === 'page')) {
             $delim = $ctx->locale->term('page-range-delimiter') ?? '–';
             $value = Numbers::pageRange($value, $this->style->pageRangeFormat, $delim);
         }
         if (in_array($name, ['URL', 'DOI', 'PMID', 'PMCID', 'ISBN', 'ISSN'], true)) {
             return new Out([$value], noCase: true);
         }
+
         return Markup::parse($value);
     }
 
@@ -125,15 +129,16 @@ final class Renderer
         if (in_array($name, $ctx->suppressed, true)) {
             return null;
         }
+
         return match ($name) {
             'citation-number' => $ctx->citationNumber > 0 ? (string) $ctx->citationNumber : null,
-            'locator' => isset($ctx->cite['locator']) && $ctx->cite['locator'] !== '' ? (string) $ctx->cite['locator'] : null,
+            'locator' => isset($ctx->cite['locator']) && '' !== $ctx->cite['locator'] ? (string) $ctx->cite['locator'] : null,
             'first-reference-note-number' => isset($ctx->cite['first-reference-note-number']) ? (string) $ctx->cite['first-reference-note-number'] : null,
             'year-suffix' => $ctx->cite['year-suffix'] ?? null,
             'page-first' => ($p = $ctx->item->string('page-first') ?? $ctx->item->string('page')) !== null
                 ? (preg_match('/^\s*([a-zA-Z]*\d+[a-zA-Z]*)/', $p, $m) ? $m[1] : $p) : null,
-            default => $form === TermForm::SHORT
-                ? ($ctx->item->string($name . '-short') ?? $ctx->item->string($name))
+            default => TermForm::SHORT === $form
+                ? ($ctx->item->string($name.'-short') ?? $ctx->item->string($name))
                 : $ctx->item->string($name),
         };
     }
@@ -143,9 +148,9 @@ final class Renderer
         if (in_array($name, $ctx->suppressed, true)) {
             return false;
         }
+
         return match ($name) {
-            'locator', 'citation-number', 'first-reference-note-number', 'year-suffix', 'page-first'
-                => $this->variableValue($name, TermForm::LONG, $ctx) !== null,
+            'locator', 'citation-number', 'first-reference-note-number', 'year-suffix', 'page-first' => null !== $this->variableValue($name, TermForm::LONG, $ctx),
             default => $ctx->item->has($name),
         };
     }
@@ -158,16 +163,18 @@ final class Renderer
         [$c, $r] = [$ctx->called, $ctx->rendered];
         $ctx->called = $c0 + $c;
         $ctx->rendered = $r0 + $r;
-        if ($c > 0 && $r === 0) {
+        if ($c > 0 && 0 === $r) {
             return null;
         }
+
         return $this->decorate($out, $g->formatting, $ctx);
     }
 
     private function choose(Node\Choose $c, Context $ctx): ?Out
     {
         $children = $this->branch($c, $ctx);
-        return $children === null ? null : $this->nodes($children, $ctx);
+
+        return null === $children ? null : $this->nodes($children, $ctx);
     }
 
     /** @return list<Node\Node>|null the children of the first matching branch */
@@ -178,6 +185,7 @@ final class Renderer
                 return $branch->nodes;
             }
         }
+
         return null;
     }
 
@@ -192,32 +200,33 @@ final class Renderer
         }
         foreach ($b->isNumeric as $v) {
             $value = $this->variableValue($v, TermForm::LONG, $ctx);
-            $results[] = $value !== null && Numbers::isNumeric($value);
+            $results[] = null !== $value && Numbers::isNumeric($value);
         }
         foreach ($b->isUncertainDate as $v) {
             $results[] = $ctx->item->date($v)?->circa ?? false;
         }
         foreach ($b->locator as $l) {
             $label = $ctx->cite['label'] ?? 'page';
-            $results[] = isset($ctx->cite['locator']) && ($label === $l || ($l === 'sub-verbo' && $label === 'sub verbo'));
+            $results[] = isset($ctx->cite['locator']) && ($label === $l || ('sub-verbo' === $l && 'sub verbo' === $label));
         }
         foreach ($b->position as $p) {
             $pos = $ctx->position();
-            $results[] = $ctx->mode === Mode::CITATION && match ($p) {
-                'first' => $pos === self::POSITION_FIRST,
+            $results[] = Mode::CITATION === $ctx->mode && match ($p) {
+                'first' => self::POSITION_FIRST === $pos,
                 'subsequent' => $pos >= self::POSITION_SUBSEQUENT,
                 'ibid' => $pos >= self::POSITION_IBID,
-                'ibid-with-locator' => $pos === self::POSITION_IBID_WITH_LOCATOR,
+                'ibid-with-locator' => self::POSITION_IBID_WITH_LOCATOR === $pos,
                 'near-note' => !empty($ctx->cite['near-note']),
                 default => false,
             };
         }
-        if ($b->disambiguate !== null) {
+        if (null !== $b->disambiguate) {
             $results[] = !empty($ctx->cite['disambiguate']) === $b->disambiguate;
         }
-        if ($results === []) {
+        if ([] === $results) {
             return false;
         }
+
         return match ($b->match) {
             MatchMode::ALL => !in_array(false, $results, true),
             MatchMode::ANY => in_array(true, $results, true),
@@ -227,9 +236,9 @@ final class Renderer
 
     private function number(Node\Number $n, Context $ctx): ?Out
     {
-        $ctx->called++;
+        ++$ctx->called;
         $value = $this->variableValue($n->variable, TermForm::LONG, $ctx);
-        if ($value === null || $value === '') {
+        if (null === $value || '' === $value) {
             return null;
         }
         $ctx->markRendered($n->variable);
@@ -242,6 +251,7 @@ final class Renderer
             function ($m) use ($n, $ctx, $gender) {
                 if (($m[1] ?? '') !== '') {
                     $i = (int) $m[1];
+
                     return match ($n->form) {
                         NumberForm::NUMERIC => $m[1],
                         NumberForm::ORDINAL => $ctx->locale->ordinal($i, $gender),
@@ -253,12 +263,14 @@ final class Renderer
                     return '–';
                 }
                 if (($m[3] ?? '') !== '') {
-                    return $m[3] === ',' ? ', ' : ' & ';
+                    return ',' === $m[3] ? ', ' : ' & ';
                 }
-                return ' ' . ($ctx->locale->term('and') ?? 'and') . ' ';
+
+                return ' '.($ctx->locale->term('and') ?? 'and').' ';
             },
             $value,
         );
+
         return $this->decorate(new Out([$formatted]), $n->formatting, $ctx);
     }
 
@@ -278,12 +290,12 @@ final class Renderer
     public function label(Node\Label $l, Context $ctx, ?string $variable = null, ?int $count = null): ?Out
     {
         $variable ??= $l->variable;
-        if ($variable === null) {
+        if (null === $variable) {
             return null;
         }
-        if ($count === null) {
+        if (null === $count) {
             $value = $this->variableValue($variable, TermForm::LONG, $ctx);
-            if ($value === null) {
+            if (null === $value) {
                 return null;
             }
             $plural = Numbers::isPlural($value, str_starts_with($variable, 'number-of-'));
@@ -299,9 +311,10 @@ final class Renderer
             Plural::CONTEXTUAL => $plural,
         };
         $term = $ctx->locale->term($this->termForVariable($variable, $ctx), $l->form, $plural);
-        if ($term === null || $term === '') {
+        if (null === $term || '' === $term) {
             return null;
         }
+
         return $this->decorate(new Out([$term]), $l->formatting, $ctx);
     }
 

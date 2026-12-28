@@ -26,16 +26,16 @@ final class NamesRenderer
         $name = $names->name() ?? $inherit?->name() ?? new Node\Name();
         $etAl = $names->etAl() ?? $inherit?->etAl();
         $label = $names->label() ?? $inherit?->label();
-        $labelFirst = $names->name() !== null || $names->label() !== null ? $names->labelBeforeName() : ($inherit?->labelBeforeName() ?? false);
+        $labelFirst = null !== $names->name() || null !== $names->label() ? $names->labelBeforeName() : ($inherit?->labelBeforeName() ?? false);
         $options = $ctx->nameOptions()->merge($name->options);
-        if ($ctx->nameOverride !== null) {
+        if (null !== $ctx->nameOverride) {
             $options = $options->merge($ctx->nameOverride);
         }
 
         $variables = array_values(array_filter($names->variables, static fn ($v) => !in_array($v, $ctx->suppressed, true)));
         // editor + translator with identical names render once, labelled "editortranslator"
         if (in_array('editor', $variables, true) && in_array('translator', $variables, true)
-            && $ctx->item->names('editor') !== [] && $ctx->item->names('editor') == $ctx->item->names('translator')) {
+            && [] !== $ctx->item->names('editor') && $ctx->item->names('editor') == $ctx->item->names('translator')) {
             $variables = array_values(array_diff($variables, ['translator']));
             $variables[array_search('editor', $variables, true)] = 'editortranslator';
         }
@@ -44,42 +44,44 @@ final class NamesRenderer
         $lists = [];
         $total = 0;
         foreach ($variables as $variable) {
-            $values = $variable === 'editortranslator' ? $ctx->item->names('editor') : $ctx->item->names($variable);
-            if ($values === []) {
+            $values = 'editortranslator' === $variable ? $ctx->item->names('editor') : $ctx->item->names($variable);
+            if ([] === $values) {
                 continue;
             }
-            if ($options->form === NameForm::COUNT) {
+            if (NameForm::COUNT === $options->form) {
                 $total += count($this->truncate($values, $options, $ctx)[0]);
                 $ctx->markRendered($variable);
                 continue;
             }
             $list = $this->nameList($values, $name, $options, $etAl, $ctx);
-            if ($list === null) {
+            if (null === $list) {
                 continue;
             }
             $ctx->markRendered($variable);
-            if ($label !== null) {
+            if (null !== $label) {
                 $l = $this->r->label($label, $ctx, $variable, count($values));
                 $list = Out::of($labelFirst ? [$l, $list] : [$list, $l]);
             }
             $lists[] = $list;
         }
 
-        if ($options->form === NameForm::COUNT) {
+        if (NameForm::COUNT === $options->form) {
             $out = $total > 0 ? new Out([(string) $total]) : null;
-            return $out === null ? $this->substitute($names, $ctx) : $this->r->decorate($out, $names->formatting, $ctx);
+
+            return null === $out ? $this->substitute($names, $ctx) : $this->r->decorate($out, $names->formatting, $ctx);
         }
-        if ($lists === []) {
+        if ([] === $lists) {
             return $this->substitute($names, $ctx);
         }
         $delimiter = $names->delimiter ?? $ctx->namesDelimiter() ?? '';
+
         return $this->r->decorate(Out::of($lists, null, $delimiter), $names->formatting, $ctx);
     }
 
     private function substitute(Node\Names $names, Context $ctx): ?Out
     {
         $sub = $names->substitute();
-        if ($sub === null) {
+        if (null === $sub) {
             return null;
         }
         foreach ($sub->children as $child) {
@@ -89,31 +91,36 @@ final class NamesRenderer
                 ? $this->render($child, $ctx, $names)
                 : $this->r->node($child, $ctx);
             $used = $ctx->recording;
-            $ctx->recording = $saved === null ? null : [...$saved, ...$used];
-            if ($out !== null) {
+            $ctx->recording = null === $saved ? null : [...$saved, ...$used];
+            if (null !== $out) {
                 $ctx->suppressed = [...$ctx->suppressed, ...$used];
+
                 return $this->r->decorate($out, $names->formatting, $ctx);
             }
         }
+
         return null;
     }
 
     /**
      * @param list<NameValue> $values
+     *
      * @return array{list<NameValue>, bool, ?NameValue} shown names, whether et-al applies, last name for et-al-use-last
      */
     private function truncate(array $values, NameOptions $o, Context $ctx): array
     {
         $min = $o->etAlMin;
         $first = $o->etAlUseFirst;
-        if ($ctx->position() >= Renderer::POSITION_SUBSEQUENT && $ctx->mode === Mode::CITATION) {
+        if ($ctx->position() >= Renderer::POSITION_SUBSEQUENT && Mode::CITATION === $ctx->mode) {
             $min = $o->etAlSubsequentMin ?? $min;
             $first = $o->etAlSubsequentUseFirst ?? $first;
         }
-        if ($min !== null && $first !== null && $first > 0 && count($values) >= $min && count($values) > $first) {
+        if (null !== $min && null !== $first && $first > 0 && count($values) >= $min && count($values) > $first) {
             $last = $o->etAlUseLast && count($values) >= $first + 2 ? $values[count($values) - 1] : null;
+
             return [array_slice($values, 0, $first), true, $last];
         }
+
         return [$values, false, null];
     }
 
@@ -126,37 +133,37 @@ final class NamesRenderer
         $rendered = [];
         $inverted = [];
         foreach ($shown as $i => $n) {
-            $inv = $o->nameAsSortOrder === NameAsSortOrder::ALL
-                || ($o->nameAsSortOrder === NameAsSortOrder::FIRST && $i === 0);
-            $rendered[] = $this->name($n, $name, $o, $inv && $o->form !== NameForm::SHORT, $ctx);
-            $inverted[] = $inv && $o->form !== NameForm::SHORT && !$n->isLiteral();
+            $inv = NameAsSortOrder::ALL === $o->nameAsSortOrder
+                || (NameAsSortOrder::FIRST === $o->nameAsSortOrder && 0 === $i);
+            $rendered[] = $this->name($n, $name, $o, $inv && NameForm::SHORT !== $o->form, $ctx);
+            $inverted[] = $inv && NameForm::SHORT !== $o->form && !$n->isLiteral();
         }
         $rendered = array_values(array_filter($rendered));
-        if ($rendered === []) {
+        if ([] === $rendered) {
             return null;
         }
         $count = count($rendered);
 
         $parts = [];
         $andTerm = match (true) {
-            $o->and === NameAnd::TEXT => $ctx->locale->term('and') ?? 'and',
-            $o->and === NameAnd::SYMBOL => '&',
+            NameAnd::TEXT === $o->and => $ctx->locale->term('and') ?? 'and',
+            NameAnd::SYMBOL === $o->and => '&',
             default => null,
         };
         foreach ($rendered as $i => $out) {
-            if ($i === 0) {
+            if (0 === $i) {
                 $parts[] = $out;
                 continue;
             }
             $isLast = $i === $count - 1;
-            if ($isLast && $andTerm !== null && !$truncated) {
+            if ($isLast && null !== $andTerm && !$truncated) {
                 $useDelim = match ($o->delimiterPrecedesLast ?? DelimiterBehavior::CONTEXTUAL) {
                     DelimiterBehavior::CONTEXTUAL => $count >= 3,
                     DelimiterBehavior::ALWAYS => true,
                     DelimiterBehavior::NEVER => false,
                     DelimiterBehavior::AFTER_INVERTED_NAME => $inverted[$i - 1],
                 };
-                $parts[] = ($useDelim ? $delimiter : ' ') . $andTerm . ' ';
+                $parts[] = ($useDelim ? $delimiter : ' ').$andTerm.' ';
             } else {
                 $parts[] = $delimiter;
             }
@@ -164,12 +171,12 @@ final class NamesRenderer
         }
 
         if ($truncated) {
-            if ($last !== null) {
-                $parts[] = $delimiter . '… ';
-                $parts[] = $this->name($last, $name, $o, $o->nameAsSortOrder === NameAsSortOrder::ALL, $ctx);
+            if (null !== $last) {
+                $parts[] = $delimiter.'… ';
+                $parts[] = $this->name($last, $name, $o, NameAsSortOrder::ALL === $o->nameAsSortOrder, $ctx);
             } else {
                 $term = $ctx->locale->term($etAl?->term ?? 'et-al');
-                if ($term !== null && $term !== '') {
+                if (null !== $term && '' !== $term) {
                     $useDelim = match ($o->delimiterPrecedesEtAl ?? DelimiterBehavior::CONTEXTUAL) {
                         DelimiterBehavior::CONTEXTUAL => $count >= 2,
                         DelimiterBehavior::ALWAYS => true,
@@ -188,7 +195,7 @@ final class NamesRenderer
     /** @param list<Out|string> $parts */
     private function mergeStrings(array $parts): array
     {
-        return array_values(array_filter($parts, static fn ($p) => $p !== '' && $p !== null));
+        return array_values(array_filter($parts, static fn ($p) => '' !== $p && null !== $p));
     }
 
     public function name(NameValue $n, Node\Name $style, NameOptions $o, bool $inverted, Context $ctx): ?Out
@@ -196,15 +203,17 @@ final class NamesRenderer
         $familyPart = $style->part('family')?->formatting;
         $givenPart = $style->part('given')?->formatting;
         $fmt = function (?string $s, ?Formatting $f) use ($ctx): Out|string|null {
-            if ($s === null || $s === '') {
+            if (null === $s || '' === $s) {
                 return null;
             }
             $out = Markup::parse($s);
-            return $f === null ? $out : $this->r->decorate($out, $f, $ctx);
+
+            return null === $f ? $out : $this->r->decorate($out, $f, $ctx);
         };
 
         if ($n->isLiteral()) {
-            $literal = $n->literal !== '' ? $n->literal : $n->family;
+            $literal = '' !== $n->literal ? $n->literal : $n->family;
+
             return Out::of([$fmt($literal, $familyPart)]);
         }
 
@@ -214,31 +223,33 @@ final class NamesRenderer
         if (!$n->isRomanesque()) {
             // native (e.g. CJK) order: family then given, no inversion
             $sep = $n->isCjk() ? '' : ' ';
-            if ($o->form === NameForm::SHORT) {
+            if (NameForm::SHORT === $o->form) {
                 return Out::of([$fmt($n->family, $familyPart)]);
             }
-            return Out::of([$fmt($n->family, $familyPart), $n->given !== '' ? $sep : null, $fmt($n->given, $givenPart)]);
+
+            return Out::of([$fmt($n->family, $familyPart), '' !== $n->given ? $sep : null, $fmt($n->given, $givenPart)]);
         }
 
         $ndp = $n->nonDroppingParticle;
-        $glue = static fn (string ...$p) => trim(preg_replace('/\s+/', ' ', implode(' ', array_filter($p, static fn ($x) => $x !== ''))) ?? '');
-        $joinParticle = static fn (string $particle, string $family) => $particle === ''
+        $glue = static fn (string ...$p) => trim(preg_replace('/\s+/', ' ', implode(' ', array_filter($p, static fn ($x) => '' !== $x))) ?? '');
+        $joinParticle = static fn (string $particle, string $family) => '' === $particle
             ? $family
-            : (preg_match('/[\'’\-]$/u', $particle) ? $particle . $family : $particle . ' ' . $family);
+            : (preg_match('/[\'’\-]$/u', $particle) ? $particle.$family : $particle.' '.$family);
 
-        if ($o->form === NameForm::SHORT) {
+        if (NameForm::SHORT === $o->form) {
             return Out::of([$fmt($joinParticle($ndp, $n->family), $familyPart)]);
         }
 
         if (!$inverted || $n->staticOrdering) {
             $givenOut = $fmt($glue($given, $n->droppingParticle), $givenPart);
-            $familyOut = $fmt($joinParticle($n->droppingParticle !== '' && $given === '' ? $glue($n->droppingParticle, $ndp) : $ndp, $n->family), $familyPart);
-            $suffix = $n->suffix !== '' ? ($n->commaSuffix ? ', ' : ' ') . $n->suffix : null;
-            return Out::of([$givenOut, $givenOut !== null ? ' ' : null, $familyOut, $suffix]);
+            $familyOut = $fmt($joinParticle('' !== $n->droppingParticle && '' === $given ? $glue($n->droppingParticle, $ndp) : $ndp, $n->family), $familyPart);
+            $suffix = '' !== $n->suffix ? ($n->commaSuffix ? ', ' : ' ').$n->suffix : null;
+
+            return Out::of([$givenOut, null !== $givenOut ? ' ' : null, $familyOut, $suffix]);
         }
 
         $sep = $o->sortSeparator ?? ', ';
-        if ($demote === DemoteParticle::NEVER) {
+        if (DemoteParticle::NEVER === $demote) {
             $familyOut = $fmt($joinParticle($ndp, $n->family), $familyPart);
             $givenOut = $fmt($glue($given, $n->droppingParticle), $givenPart);
         } else {
@@ -246,14 +257,15 @@ final class NamesRenderer
             $givenOut = $fmt($glue($given, $n->droppingParticle, $ndp), $givenPart);
         }
         $parts = [$familyOut];
-        if ($givenOut !== null) {
+        if (null !== $givenOut) {
             $parts[] = $sep;
             $parts[] = $givenOut;
         }
-        if ($n->suffix !== '') {
+        if ('' !== $n->suffix) {
             $parts[] = $sep;
             $parts[] = $n->suffix;
         }
+
         return Out::of($parts);
     }
 
@@ -264,11 +276,11 @@ final class NamesRenderer
      */
     private function given(string $given, NameOptions $o, Context $ctx): string
     {
-        if ($given === '' || $o->initializeWith === null) {
+        if ('' === $given || null === $o->initializeWith) {
             return $given;
         }
         $with = $o->initializeWith;
-        $initialize = $o->initialize !== false;
+        $initialize = false !== $o->initialize;
         $hyphen = $ctx->style->initializeWithHyphen;
 
         // tokens: [text, hadPeriod] words, '-' hyphens, ' ' spaces
@@ -286,7 +298,7 @@ final class NamesRenderer
         $prevInitial = false;
         $hyphenBefore = false;
         foreach ($tokens as $tok) {
-            if ($tok === '-') {
+            if ('-' === $tok) {
                 $hyphenBefore = true;
                 continue;
             }
@@ -295,25 +307,26 @@ final class NamesRenderer
                 [$piece, $initial] = [$word, false];
             } elseif ($initialize) {
                 $letters = preg_match('/^\p{Lu}{2,3}$/u', $word) ? mb_str_split($word) : [mb_substr($word, 0, 1)];
-                [$piece, $initial] = [implode('', array_map(static fn ($l) => $l . $with, $letters)), true];
-            } elseif ($period || mb_strlen($word) === 1) {
-                [$piece, $initial] = [$word . $with, true];
+                [$piece, $initial] = [implode('', array_map(static fn ($l) => $l.$with, $letters)), true];
+            } elseif ($period || 1 === mb_strlen($word)) {
+                [$piece, $initial] = [$word.$with, true];
             } else {
                 [$piece, $initial] = [$word, false];
             }
 
-            if ($out === '') {
+            if ('' === $out) {
                 $out = $piece;
             } elseif ($hyphenBefore && $hyphen) {
-                $out = rtrim($out) . '-' . $piece;
+                $out = rtrim($out).'-'.$piece;
             } elseif ($initial && $prevInitial) {
                 $out .= $piece; // the previous initial already carries initialize-with
             } else {
-                $out = rtrim($out) . ' ' . $piece;
+                $out = rtrim($out).' '.$piece;
             }
             $prevInitial = $initial;
             $hyphenBefore = false;
         }
+
         return rtrim($out);
     }
 }

@@ -27,7 +27,7 @@ final class Locale
     /** @var array<string, Term> keyed by Term::key() */
     public array $terms {
         get {
-            if ($this->termsByKey === null) {
+            if (null === $this->termsByKey) {
                 $this->termsByKey = [];
                 foreach ($this->termList->terms ?? [] as $term) {
                     $this->termsByKey[$term->key()] = $term;

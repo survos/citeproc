@@ -40,7 +40,7 @@ final readonly class LocaleChain
 
         $files = [];
         foreach (array_unique([$lang, $repo->primaryDialect($base), 'en-US']) as $l) {
-            if ($l !== null && ($file = $repo->load($l)) !== null) {
+            if (null !== $l && ($file = $repo->load($l)) !== null) {
                 $files[] = $file;
             }
         }
@@ -53,7 +53,7 @@ final readonly class LocaleChain
     {
         foreach (self::formFallback($form) as $f) {
             foreach ($this->chain as $locale) {
-                if ($genderForm !== null && isset($locale->terms[Term::keyFor($name, $f, $genderForm)])) {
+                if (null !== $genderForm && isset($locale->terms[Term::keyFor($name, $f, $genderForm)])) {
                     return $locale->terms[Term::keyFor($name, $f, $genderForm)];
                 }
                 if (isset($locale->terms[Term::keyFor($name, $f)])) {
@@ -61,13 +61,15 @@ final readonly class LocaleChain
                 }
             }
         }
+
         return null;
     }
 
     public function term(string $name, TermForm $form = TermForm::LONG, bool $plural = false): ?string
     {
         $t = $this->find($name, $form);
-        return $t === null ? null : ($plural ? $t->multiple : $t->single);
+
+        return null === $t ? null : ($plural ? $t->multiple : $t->single);
     }
 
     public function date(DateForm $form): ?Date
@@ -77,17 +79,18 @@ final readonly class LocaleChain
                 return $d;
             }
         }
+
         return null;
     }
 
     public function punctuationInQuote(): bool
     {
-        return array_find($this->chain, static fn (Locale $l) => $l->options?->punctuationInQuote !== null)?->options->punctuationInQuote ?? false;
+        return array_find($this->chain, static fn (Locale $l) => null !== $l->options?->punctuationInQuote)?->options->punctuationInQuote ?? false;
     }
 
     public function limitDayOrdinalsToDay1(): bool
     {
-        return array_find($this->chain, static fn (Locale $l) => $l->options?->limitDayOrdinalsToDay1 !== null)?->options->limitDayOrdinalsToDay1 ?? false;
+        return array_find($this->chain, static fn (Locale $l) => null !== $l->options?->limitDayOrdinalsToDay1)?->options->limitDayOrdinalsToDay1 ?? false;
     }
 
     /** Gender of a term (for gendered ordinals), e.g. "edition" is feminine in French. */
@@ -100,13 +103,14 @@ final readonly class LocaleChain
     public function ordinal(int $n, ?string $gender = null): string
     {
         $locale = $this->ordinalLocale();
-        if ($locale === null) {
+        if (null === $locale) {
             return (string) $n;
         }
         $pick = static function (string $name) use ($locale, $gender): ?Term {
-            if ($gender !== null && isset($locale->terms[Term::keyFor($name, TermForm::LONG, $gender)])) {
+            if (null !== $gender && isset($locale->terms[Term::keyFor($name, TermForm::LONG, $gender)])) {
                 return $locale->terms[Term::keyFor($name, TermForm::LONG, $gender)];
             }
+
             return $locale->terms[Term::keyFor($name, TermForm::LONG)] ?? null;
         };
 
@@ -114,8 +118,8 @@ final readonly class LocaleChain
         $abs = abs($n);
         $two = sprintf('ordinal-%02d', $abs % 100);
         if ($abs % 100 >= 10 && ($t = $pick($two)) !== null) {
-            if ($t->match !== 'whole-number' || $abs === $abs % 100) {
-                return $n . $t->single;
+            if ('whole-number' !== $t->match || $abs === $abs % 100) {
+                return $n.$t->single;
             }
         }
         $one = sprintf('ordinal-%02d', $abs % 10);
@@ -126,11 +130,12 @@ final readonly class LocaleChain
                 default => true,
             };
             if ($ok) {
-                return $n . $t->single;
+                return $n.$t->single;
             }
         }
         $t = $pick('ordinal');
-        return $n . ($t?->single ?? '');
+
+        return $n.($t?->single ?? '');
     }
 
     public function longOrdinal(int $n, ?string $gender = null): string
@@ -138,13 +143,14 @@ final readonly class LocaleChain
         if ($n >= 1 && $n <= 10) {
             $name = sprintf('long-ordinal-%02d', $n);
             foreach ($this->chain as $locale) {
-                $t = ($gender !== null ? $locale->terms[Term::keyFor($name, TermForm::LONG, $gender)] ?? null : null)
+                $t = (null !== $gender ? $locale->terms[Term::keyFor($name, TermForm::LONG, $gender)] ?? null : null)
                     ?? $locale->terms[Term::keyFor($name, TermForm::LONG)] ?? null;
-                if ($t !== null) {
+                if (null !== $t) {
                     return $t->single;
                 }
             }
         }
+
         return $this->ordinal($n, $gender);
     }
 
@@ -152,11 +158,12 @@ final readonly class LocaleChain
     {
         foreach ($this->chain as $locale) {
             foreach ($locale->terms as $t) {
-                if ($t->name === 'ordinal' || str_starts_with($t->name, 'ordinal-')) {
+                if ('ordinal' === $t->name || str_starts_with($t->name, 'ordinal-')) {
                     return $locale;
                 }
             }
         }
+
         return null;
     }
 

@@ -38,26 +38,29 @@ final class Context
 
     public function nameOptions(): NameOptions
     {
-        $section = $this->mode === Mode::BIBLIOGRAPHY ? $this->style->bibliography : $this->style->citation;
+        $section = Mode::BIBLIOGRAPHY === $this->mode ? $this->style->bibliography : $this->style->citation;
         $o = $this->style->nameOptions;
-        if ($section !== null) {
+        if (null !== $section) {
             $o = $o->merge($section->nameOptions);
         }
+
         return $o;
     }
 
     public function namesDelimiter(): ?string
     {
-        $section = $this->mode === Mode::BIBLIOGRAPHY ? $this->style->bibliography : $this->style->citation;
+        $section = Mode::BIBLIOGRAPHY === $this->mode ? $this->style->bibliography : $this->style->citation;
+
         return $section?->namesDelimiter ?? $this->style->namesDelimiter;
     }
 
     public function english(): bool
     {
         $lang = (string) ($this->item->raw('language') ?? '');
-        if ($lang === '') {
+        if ('' === $lang) {
             return str_starts_with($this->locale->lang, 'en');
         }
+
         return str_starts_with(strtolower($lang), 'en');
     }
 
@@ -68,8 +71,8 @@ final class Context
 
     public function markRendered(string $variable): void
     {
-        $this->rendered++;
-        if ($this->recording !== null) {
+        ++$this->rendered;
+        if (null !== $this->recording) {
             $this->recording[] = $variable;
         }
     }

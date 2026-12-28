@@ -39,7 +39,9 @@ final class StyleParser
 
     /**
      * @template T of object
+     *
      * @param class-string<T> $class
+     *
      * @return T
      */
     private static function read(Mapper $mapper, string $xml, string $class): object

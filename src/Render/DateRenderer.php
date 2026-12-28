@@ -23,12 +23,12 @@ final class DateRenderer
 
     public function render(Date $date, Context $ctx): ?Out
     {
-        $ctx->called++;
+        ++$ctx->called;
         if (in_array($date->variable, $ctx->suppressed, true)) {
             return null;
         }
         $value = $ctx->item->date($date->variable);
-        if ($value === null) {
+        if (null === $value) {
             return null;
         }
         $ctx->markRendered($date->variable);
@@ -46,23 +46,24 @@ final class DateRenderer
             ? $this->range($value, $parts, $delimiter, $ctx)
             : $this->single($value->start, $value->season, $parts, $delimiter, $ctx);
 
-        if ($out === null) {
+        if (null === $out) {
             return null;
         }
-        if ($outer !== null) {
+        if (null !== $outer) {
             $out = $this->r->decorate($out, $outer, $ctx);
         }
+
         return $this->r->decorate($out, $date->formatting, $ctx);
     }
 
     /** @return array{list<DatePart>, string, ?Formatting} parts in order, delimiter, locale date's own formatting */
     private function resolve(Date $date, Context $ctx): array
     {
-        if ($date->form === null) {
+        if (null === $date->form) {
             return [$date->parts, $date->delimiter, null];
         }
         $localized = $ctx->locale->date($date->form);
-        if ($localized === null) {
+        if (null === $localized) {
             return [$date->parts, $date->delimiter, null];
         }
         $wanted = match ($date->scope) {
@@ -81,6 +82,7 @@ final class DateRenderer
             }
             $parts[] = isset($overrides[$p->name->value]) ? $p->overriddenBy($overrides[$p->name->value]) : $p;
         }
+
         return [$parts, $localized->delimiter, $localized->formatting->isEmpty() ? null : $localized->formatting];
     }
 
@@ -90,18 +92,18 @@ final class DateRenderer
         $rendered = [];
         foreach ($parts as $p) {
             $o = $this->part($p, $d, $season, $ctx);
-            if ($o !== null) {
+            if (null !== $o) {
                 $rendered[] = [$p, $o];
             }
         }
-        if ($rendered === []) {
+        if ([] === $rendered) {
             return null;
         }
         $outs = [];
         $n = count($rendered);
         foreach ($rendered as $i => [$p, $o]) {
             $f = $p->formatting;
-            if ($stripFirstPrefix && $i === 0) {
+            if ($stripFirstPrefix && 0 === $i) {
                 $f = $f->withPrefix('');
             }
             if ($stripLastSuffix && $i === $n - 1) {
@@ -109,6 +111,7 @@ final class DateRenderer
             }
             $outs[] = $this->r->decorate($o, $f, $ctx);
         }
+
         return Out::of($outs, null, $delimiter);
     }
 
@@ -120,24 +123,26 @@ final class DateRenderer
         [$year, $month, $day] = $d;
         $form = $p->form;
         $s = match ($p->name) {
-            DatePartName::YEAR => $year === null ? null : $this->year($year, $form, $ctx),
-            DatePartName::MONTH => $month !== null
+            DatePartName::YEAR => null === $year ? null : $this->year($year, $form, $ctx),
+            DatePartName::MONTH => null !== $month
                 ? $this->month($month, $form, $ctx)
-                : ($season !== null && $year !== null ? $this->season($season, $form, $ctx) : null),
-            DatePartName::DAY => $day === null || $month === null ? null : $this->day($day, $form, $month, $ctx),
+                : (null !== $season && null !== $year ? $this->season($season, $form, $ctx) : null),
+            DatePartName::DAY => null === $day || null === $month ? null : $this->day($day, $form, $month, $ctx),
         };
-        return $s === null || $s === '' ? null : new Out([$s]);
+
+        return null === $s || '' === $s ? null : new Out([$s]);
     }
 
     private function year(int $y, ?string $form, Context $ctx): string
     {
         if ($y < 0) {
-            return abs($y) . ($ctx->locale->term('bc') ?? 'BC');
+            return abs($y).($ctx->locale->term('bc') ?? 'BC');
         }
         if ($y < 1000) {
-            return $y . ($ctx->locale->term('ad') ?? 'AD');
+            return $y.($ctx->locale->term('ad') ?? 'AD');
         }
-        return $form === 'short' ? substr((string) $y, -2) : (string) $y;
+
+        return 'short' === $form ? substr((string) $y, -2) : (string) $y;
     }
 
     private function month(int $m, ?string $form, Context $ctx): ?string
@@ -152,9 +157,10 @@ final class DateRenderer
 
     private function season(int $s, ?string $form, Context $ctx): ?string
     {
-        if ($form === 'numeric' || $form === 'numeric-leading-zeros') {
+        if ('numeric' === $form || 'numeric-leading-zeros' === $form) {
             return null;
         }
+
         return $ctx->locale->term(sprintf('season-%02d', $s));
     }
 
@@ -162,7 +168,7 @@ final class DateRenderer
     {
         return match ($form ?? 'numeric') {
             'numeric-leading-zeros' => sprintf('%02d', $d),
-            'ordinal' => $d === 1 || !$ctx->locale->limitDayOrdinalsToDay1()
+            'ordinal' => 1 === $d || !$ctx->locale->limitDayOrdinalsToDay1()
                 ? $ctx->locale->ordinal($d, $ctx->locale->gender(sprintf('month-%02d', $month)))
                 : (string) $d,
             default => (string) $d,
@@ -179,6 +185,7 @@ final class DateRenderer
         if ($end === [null, null, null]) {
             $s = $this->single($start, $v->season, $parts, $delimiter, $ctx);
             $yearPart = $this->find($parts, 'year');
+
             return Out::of([$s, $yearPart?->rangeDelimiter ?? '–']);
         }
 
@@ -190,14 +197,15 @@ final class DateRenderer
                 break;
             }
         }
-        if ($largest === null) {
+        if (null === $largest) {
             return $this->single($start, $v->season, $parts, $delimiter, $ctx);
         }
         $rangeDelimiter = $this->find($parts, $largest)?->rangeDelimiter ?? '–';
 
-        if ($largest === 'year') {
+        if ('year' === $largest) {
             $a = $this->single($start, $v->season, $parts, $delimiter, $ctx, stripLastSuffix: true);
             $b = $this->single($end, null, $parts, $delimiter, $ctx, stripFirstPrefix: true);
+
             return Out::of([$a, $rangeDelimiter, $b]);
         }
 
@@ -210,15 +218,16 @@ final class DateRenderer
         $after = array_slice($parts, $last + 1);
 
         $segments = [];
-        if ($before !== []) {
+        if ([] !== $before) {
             $segments[] = $this->single($start, $v->season, $before, $delimiter, $ctx);
         }
         $a = $this->single($start, $v->season, $middle, $delimiter, $ctx, stripLastSuffix: true);
         $b = $this->single($end, null, $middle, $delimiter, $ctx, stripFirstPrefix: true);
         $segments[] = Out::of([$a, $rangeDelimiter, $b]);
-        if ($after !== []) {
+        if ([] !== $after) {
             $segments[] = $this->single($start, $v->season, $after, $delimiter, $ctx);
         }
+
         return Out::of($segments, null, $delimiter);
     }
 
@@ -229,6 +238,7 @@ final class DateRenderer
                 return $p;
             }
         }
+
         return null;
     }
 }

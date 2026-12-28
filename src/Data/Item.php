@@ -43,13 +43,14 @@ final class Item
     public function raw(string $variable): mixed
     {
         $v = $this->data[$variable] ?? null;
-        if ($v === null || $v === '') {
+        if (null === $v || '' === $v) {
             $v = match ($variable) {
                 'title-short' => $this->data['shortTitle'] ?? null,
                 'container-title-short' => $this->data['journalAbbreviation'] ?? null,
                 default => null,
             };
         }
+
         return $v;
     }
 
@@ -59,18 +60,20 @@ final class Item
         if (is_int($v) || is_float($v)) {
             return (string) $v;
         }
-        return is_string($v) && trim($v) !== '' ? $v : null;
+
+        return is_string($v) && '' !== trim($v) ? $v : null;
     }
 
     public function has(string $variable): bool
     {
         if (in_array($variable, self::NAME_VARIABLES, true)) {
-            return $this->names($variable) !== [];
+            return [] !== $this->names($variable);
         }
         if (in_array($variable, self::DATE_VARIABLES, true)) {
-            return $this->date($variable) !== null;
+            return null !== $this->date($variable);
         }
-        return $this->string($variable) !== null;
+
+        return null !== $this->string($variable);
     }
 
     /** @return list<Name> */
@@ -82,6 +85,7 @@ final class Item
                 ? array_values(array_filter(array_map(Name::fromArray(...), array_filter($raw, 'is_array'))))
                 : [];
         }
+
         return $this->names[$variable];
     }
 
@@ -90,6 +94,7 @@ final class Item
         if (!array_key_exists($variable, $this->dates)) {
             $this->dates[$variable] = DateValue::from($this->data[$variable] ?? null);
         }
+
         return $this->dates[$variable];
     }
 }

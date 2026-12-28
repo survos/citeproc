@@ -20,6 +20,9 @@ final class SpecTest extends TestCase
     public static function passing(): iterable
     {
         $all = Fixture::all();
+        if ([] === $all) {
+            yield 'test suite missing' => [''];
+        }
         foreach (self::passingList() as $name) {
             if (isset($all[$name])) {
                 yield $name => [$all[$name]];
@@ -30,7 +33,11 @@ final class SpecTest extends TestCase
     /** @return iterable<string, array{string}> */
     public static function all(): iterable
     {
-        foreach (Fixture::all() as $name => $path) {
+        $all = Fixture::all();
+        if ([] === $all) {
+            yield 'test suite missing' => [''];
+        }
+        foreach ($all as $name => $path) {
             yield $name => [$path];
         }
     }
@@ -50,6 +57,9 @@ final class SpecTest extends TestCase
 
     private function check(string $path): void
     {
+        if ('' === $path) {
+            $this->markTestSkipped('Run `composer fetch-test-suite` first.');
+        }
         $fixture = Fixture::load($path);
         if (($why = $fixture->unsupported()) !== null) {
             $this->markTestSkipped($why);
@@ -60,7 +70,8 @@ final class SpecTest extends TestCase
     /** @return list<string> */
     public static function passingList(): array
     {
-        $file = __DIR__ . '/passing.txt';
+        $file = __DIR__.'/passing.txt';
+
         return is_file($file) ? array_values(array_filter(array_map('trim', file($file)))) : [];
     }
 }

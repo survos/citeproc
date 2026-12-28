@@ -14,7 +14,6 @@ use Survos\CiteProc\Render\Mode;
 use Survos\CiteProc\Render\Out;
 use Survos\CiteProc\Render\Renderer;
 use Survos\CiteProc\Render\Sorter;
-use Survos\CiteProc\Style\Formatting;
 use Survos\CiteProc\Style\Style;
 use Survos\CiteProc\Style\StyleParser;
 
@@ -48,24 +47,26 @@ final class CiteProc
     public function bibliography(array $items): string
     {
         $entries = $this->bibliographyEntries($items);
-        if ($entries === []) {
+        if ([] === $entries) {
             return '';
         }
         $body = '';
         foreach ($entries as $e) {
-            $body .= '  <div class="csl-entry">' . $e . "</div>\n";
+            $body .= '  <div class="csl-entry">'.$e."</div>\n";
         }
-        return "<div class=\"csl-bib-body\">\n" . $body . '</div>';
+
+        return "<div class=\"csl-bib-body\">\n".$body.'</div>';
     }
 
     /**
      * @param list<array<string,mixed>> $items CSL-JSON
+     *
      * @return list<string> one HTML fragment per entry, in bibliography order
      */
     public function bibliographyEntries(array $items): array
     {
         $bib = $this->style->bibliography;
-        if ($bib === null) {
+        if (null === $bib) {
             return [];
         }
         $numbered = $this->numbered($items);
@@ -77,16 +78,17 @@ final class CiteProc
         $entries = [];
         foreach ($sorted as [$item, $number]) {
             $ctx = new Context($this->style, $this->locale, $item, Mode::BIBLIOGRAPHY, [], $number);
-            if ($secondFieldAlign !== null) {
+            if (null !== $secondFieldAlign) {
                 $entries[] = $this->alignedEntry($layout, $ctx);
                 continue;
             }
             $out = $this->renderer->nodes($layout->children, $ctx, $layout->delimiter);
             $out = $this->renderer->decorate($out, $layout->formatting, $ctx);
-            if ($out !== null) {
+            if (null !== $out) {
                 $entries[] = $this->formatter->format($out);
             }
         }
+
         return $entries;
     }
 
@@ -104,7 +106,7 @@ final class CiteProc
             $byId[$item->id()] = [$item, $number];
         }
         $citation = $this->style->citation;
-        if ($citation === null) {
+        if (null === $citation) {
             return '';
         }
         $entries = [];
@@ -118,27 +120,28 @@ final class CiteProc
         $sorter = new Sorter($this->renderer, $this->locale);
         $entries = $sorter->sort($citation->sort, $entries, Mode::CITATION, static fn ($e) => $e);
 
-        $this->citationIndex++;
+        ++$this->citationIndex;
         $outs = [];
         foreach ($entries as $i => [$item, $cite, $number]) {
-            $cite['position'] = $this->position($item->id(), $cite, $i === 0, count($entries));
+            $cite['position'] = $this->position($item->id(), $cite, 0 === $i, count($entries));
             $this->history[] = ['id' => $item->id(), 'locator' => isset($cite['locator']) ? (string) $cite['locator'] : null, 'citation' => $this->citationIndex];
             $ctx = new Context($this->style, $this->locale, $item, Mode::CITATION, $cite, $number);
             $out = $this->renderer->nodes($citation->layout->children, $ctx);
-            if ($out === null) {
+            if (null === $out) {
                 continue;
             }
             // cite affixes may carry rich text (<i>, <sc>, ...)
             $prefix = (string) ($cite['prefix'] ?? '');
             $suffix = (string) ($cite['suffix'] ?? '');
-            $outs[] = $prefix === '' && $suffix === '' ? $out : Out::of([
-                $prefix === '' ? null : Markup::parse($prefix),
+            $outs[] = '' === $prefix && '' === $suffix ? $out : Out::of([
+                '' === $prefix ? null : Markup::parse($prefix),
                 $out,
-                $suffix === '' ? null : Markup::parse($suffix),
+                '' === $suffix ? null : Markup::parse($suffix),
             ]);
         }
         $layout = $citation->layout;
         $out = Out::of($outs, $layout->formatting, $layout->delimiter);
+
         return $this->formatter->format($out);
     }
 
@@ -156,9 +159,9 @@ final class CiteProc
             $list[] = [new Item(is_array($data) ? $data : (array) $data), $i + 1];
         }
         $bib = $this->style->bibliography;
-        if ($bib?->sort !== null && $bib->sort->keys !== []) {
-            $usesNumber = array_filter($bib->sort->keys, static fn ($k) => $k->variable === 'citation-number');
-            if ($usesNumber === []) {
+        if (null !== $bib?->sort && [] !== $bib->sort->keys) {
+            $usesNumber = array_filter($bib->sort->keys, static fn ($k) => 'citation-number' === $k->variable);
+            if ([] === $usesNumber) {
                 $sorter = new Sorter($this->renderer, $this->locale);
                 $sorted = $sorter->sort($bib->sort, $list, Mode::BIBLIOGRAPHY, static fn ($e) => [$e[0], [], $e[1]]);
                 $byId = [];
@@ -168,27 +171,29 @@ final class CiteProc
                 $list = array_map(static fn ($e) => [$e[0], $byId[spl_object_id($e[0])]], $list);
             }
         }
+
         return $list;
     }
 
     private function position(string $id, array $cite, bool $firstInCitation, int $citeCount): int
     {
         $seen = array_filter($this->history, static fn ($h) => $h['id'] === $id);
-        if ($seen === []) {
+        if ([] === $seen) {
             return Renderer::POSITION_FIRST;
         }
         $prev = end($this->history);
         $prevIsSameCitationOrSingle = $prev['citation'] === $this->citationIndex
-            || count(array_filter($this->history, static fn ($h) => $h['citation'] === $prev['citation'])) === 1;
+            || 1 === count(array_filter($this->history, static fn ($h) => $h['citation'] === $prev['citation']));
         if ($prev['id'] === $id && $prevIsSameCitationOrSingle) {
             $locator = isset($cite['locator']) ? (string) $cite['locator'] : null;
             if ($locator === $prev['locator']) {
                 return Renderer::POSITION_IBID;
             }
-            if ($locator !== null) {
+            if (null !== $locator) {
                 return Renderer::POSITION_IBID_WITH_LOCATOR;
             }
         }
+
         return Renderer::POSITION_SUBSEQUENT;
     }
 
@@ -198,21 +203,22 @@ final class CiteProc
         $rest = [];
         foreach ($layout->children as $child) {
             $o = $this->renderer->node($child, $ctx);
-            if ($o === null) {
+            if (null === $o) {
                 continue;
             }
-            if ($first === null) {
+            if (null === $first) {
                 $first = $o;
             } else {
                 $rest[] = $o;
             }
         }
-        if ($first === null) {
+        if (null === $first) {
             return '';
         }
         $f = $layout->formatting;
         $left = $this->formatter->format(new Out([$first], $f->withSuffix('')));
         $right = $this->formatter->format(Out::of($rest, $f->withPrefix(''), $layout->delimiter));
-        return '<div class="csl-left-margin">' . $left . '</div><div class="csl-right-inline">' . $right . '</div>';
+
+        return '<div class="csl-left-margin">'.$left.'</div><div class="csl-right-inline">'.$right.'</div>';
     }
 }

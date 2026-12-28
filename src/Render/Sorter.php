@@ -26,13 +26,15 @@ final class Sorter
 
     /**
      * @template T
-     * @param list<T> $entries
+     *
+     * @param list<T>                              $entries
      * @param callable(T): array{Item, array, int} $context item, cite data and citation number of an entry
+     *
      * @return list<T>
      */
     public function sort(?Sort $sort, array $entries, Mode $mode, callable $context): array
     {
-        if ($sort === null || $sort->keys === []) {
+        if (null === $sort || [] === $sort->keys) {
             return $entries;
         }
         $keyed = [];
@@ -51,19 +53,21 @@ final class Sorter
                 if ($x === $y) {
                     continue;
                 }
-                if ($x === null) {
+                if (null === $x) {
                     return 1;
                 }
-                if ($y === null) {
+                if (null === $y) {
                     return -1;
                 }
                 $c = is_int($x) && is_int($y) ? $x <=> $y : $this->collator->compare((string) $x, (string) $y);
-                if ($c !== 0) {
-                    return $k->direction === SortDirection::DESCENDING ? -$c : $c;
+                if (0 !== $c) {
+                    return SortDirection::DESCENDING === $k->direction ? -$c : $c;
                 }
             }
+
             return $a[1] <=> $b[1];
         });
+
         return array_map(static fn ($k) => $k[2], $keyed);
     }
 
@@ -77,23 +81,24 @@ final class Sorter
         );
         $ctx = new Context($this->r->style, $this->locale, $item, $mode, $cite, $number, sorting: true, nameOverride: $override);
 
-        if ($k->macro !== null) {
+        if (null !== $k->macro) {
             $macro = $this->r->style->macro($k->macro);
-            $out = $macro === null ? null : $this->r->nodes($macro->children, $ctx);
-            $s = $out === null ? '' : $this->clean($out->plain());
-            return $s === '' ? null : $s;
+            $out = null === $macro ? null : $this->r->nodes($macro->children, $ctx);
+            $s = null === $out ? '' : $this->clean($out->plain());
+
+            return '' === $s ? null : $s;
         }
 
         $v = $k->variable;
-        if ($v === null) {
+        if (null === $v) {
             return null;
         }
-        if ($v === 'citation-number') {
+        if ('citation-number' === $v) {
             return $number;
         }
         if (in_array($v, Item::NAME_VARIABLES, true)) {
             $names = $item->names($v);
-            if ($names === []) {
+            if ([] === $names) {
                 return null;
             }
             $nr = new NamesRenderer($this->r);
@@ -101,13 +106,14 @@ final class Sorter
             foreach ($names as $n) {
                 $parts[] = $nr->name($n, new Name(), $ctx->nameOptions()->merge($override), true, $ctx)?->plain() ?? '';
             }
+
             return $this->clean(implode(' ', $parts));
         }
         if (in_array($v, Item::DATE_VARIABLES, true)) {
             return $item->date($v)?->sortKey();
         }
         $s = $this->r->variableValue($v, TermForm::LONG, $ctx);
-        if ($s === null) {
+        if (null === $s) {
             return null;
         }
         if (is_numeric($s)) {
@@ -116,6 +122,7 @@ final class Sorter
         if (preg_match('/^\d+/', $s, $m) && in_array($v, ['volume', 'issue', 'number', 'edition', 'page', 'locator', 'chapter-number'], true)) {
             return (int) $m[0];
         }
+
         return $this->clean(strip_tags($s));
     }
 

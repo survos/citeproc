@@ -41,6 +41,7 @@ final readonly class NameOptions
         foreach (get_object_vars($this) as $k => $v) {
             $args[$k] = $override->$k ?? $v;
         }
+
         return new self(...$args);
     }
 }

@@ -37,7 +37,7 @@ final class Markup
                 end($stack)->parts[] = substr($value, $offset, $pos - $offset);
             }
             $offset = $pos + strlen($m[0][0]);
-            $closing = $m[1][0] === '/';
+            $closing = '/' === $m[1][0];
             if ($closing) {
                 if (count($stack) > 1) {
                     array_pop($stack);
@@ -51,6 +51,7 @@ final class Markup
         if ($offset < strlen($value)) {
             end($stack)->parts[] = substr($value, $offset);
         }
+
         return $root;
     }
 
@@ -61,10 +62,12 @@ final class Markup
         $tags = [];
         $v = preg_replace_callback('~<[^<>]+>~', static function ($m) use (&$tags) {
             $tags[] = $m[0];
-            return "\x01" . (count($tags) - 1) . "\x02";
+
+            return "\x01".(count($tags) - 1)."\x02";
         }, $v) ?? $v;
         $v = preg_replace('/(^|[\s(\[\x02])"(?=\S)(.*?\S)"(?=$|[\s.,;:!?)\]\x01])/u', '$1<q>$2</q>', $v) ?? $v;
         $v = preg_replace("/(^|[\\s(\\[\x02])'(?=\\S)(.*?\\S)'(?=$|[\\s.,;:!?)\\]\x01])/u", '$1<q>$2</q>', $v) ?? $v;
+
         return preg_replace_callback('/\x01(\d+)\x02/', static fn ($m) => $tags[(int) $m[1]], $v) ?? $v;
     }
 
@@ -79,6 +82,7 @@ final class Markup
             'sc' => new Formatting(fontVariant: FontVariant::SMALL_CAPS),
             default => str_contains($attr, 'small-caps') ? new Formatting(fontVariant: FontVariant::SMALL_CAPS) : new Formatting(),
         };
+
         return new Out([], $f, noCase: str_contains($attr, 'nocase'));
     }
 }

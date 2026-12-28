@@ -15,7 +15,6 @@ trait InheritableNameOptions
     #[Attr('name-delimiter')] public private(set) ?string $nameDelimiter = null;
     #[Attr('name-form')] public private(set) ?NameForm $nameForm = null;
     #[Attr('names-delimiter')] public private(set) ?string $namesDelimiter = null;
-
     public NameOptions $nameOptions {
         get => $this->buildNameOptions($this->nameDelimiter, $this->nameForm);
     }

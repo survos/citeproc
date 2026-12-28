@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Survos\CiteProc\Render;
 
 use Survos\CiteProc\Locale\LocaleChain;
-use Survos\CiteProc\Style\Enum\Display;
 use Survos\CiteProc\Style\Enum\FontStyle;
 use Survos\CiteProc\Style\Enum\FontVariant;
 use Survos\CiteProc\Style\Enum\FontWeight;
@@ -21,7 +20,7 @@ final class HtmlFormatter
 
     public function format(Out|string|null $node): string
     {
-        return $node === null ? '' : $this->node($node, ['italic' => false, 'bold' => false, 'smallcaps' => false, 'quotes' => 0]);
+        return null === $node ? '' : $this->node($node, ['italic' => false, 'bold' => false, 'smallcaps' => false, 'quotes' => 0]);
     }
 
     /** Unicode superscript letters (ordinal suffixes such as ʳᵉ, ª, º) render as <sup>, as citeproc-js does. */
@@ -38,6 +37,7 @@ final class HtmlFormatter
         if (preg_match('/[ªºᵃ-ᶻʰ-ʸˡ-ˣⁱⁿ¹²³⁰-⁹]/u', $s)) {
             $s = strtr($s, array_map(static fn ($c) => "<sup>$c</sup>", self::SUPERSCRIPTS));
         }
+
         return $s;
     }
 
@@ -51,8 +51,8 @@ final class HtmlFormatter
 
         // flip-flop: italic inside italic renders as normal, etc.
         $wrap = [];
-        if ($f->fontStyle !== null) {
-            $on = $f->fontStyle !== FontStyle::NORMAL;
+        if (null !== $f->fontStyle) {
+            $on = FontStyle::NORMAL !== $f->fontStyle;
             if ($on && !$state['italic']) {
                 $wrap[] = ['<i>', '</i>'];
                 $state['italic'] = true;
@@ -61,8 +61,8 @@ final class HtmlFormatter
                 $state['italic'] = false;
             }
         }
-        if ($f->fontVariant !== null) {
-            $on = $f->fontVariant === FontVariant::SMALL_CAPS;
+        if (null !== $f->fontVariant) {
+            $on = FontVariant::SMALL_CAPS === $f->fontVariant;
             if ($on && !$state['smallcaps']) {
                 $wrap[] = ['<span style="font-variant:small-caps;">', '</span>'];
                 $state['smallcaps'] = true;
@@ -71,8 +71,8 @@ final class HtmlFormatter
                 $state['smallcaps'] = false;
             }
         }
-        if ($f->fontWeight !== null) {
-            $on = $f->fontWeight === FontWeight::BOLD;
+        if (null !== $f->fontWeight) {
+            $on = FontWeight::BOLD === $f->fontWeight;
             if ($on && !$state['bold']) {
                 $wrap[] = ['<b>', '</b>'];
                 $state['bold'] = true;
@@ -81,31 +81,31 @@ final class HtmlFormatter
                 $state['bold'] = false;
             }
         }
-        if ($f->textDecoration === TextDecoration::UNDERLINE) {
+        if (TextDecoration::UNDERLINE === $f->textDecoration) {
             $wrap[] = ['<span style="text-decoration:underline;">', '</span>'];
         }
-        if ($f->verticalAlign === VerticalAlign::SUP) {
+        if (VerticalAlign::SUP === $f->verticalAlign) {
             $wrap[] = ['<sup>', '</sup>'];
-        } elseif ($f->verticalAlign === VerticalAlign::SUB) {
+        } elseif (VerticalAlign::SUB === $f->verticalAlign) {
             $wrap[] = ['<sub>', '</sub>'];
         }
 
         $quoted = $f->quotes;
         if ($quoted) {
-            $state['quotes']++;
+            ++$state['quotes'];
         }
 
         $inner = '';
         $first = true;
         foreach ($node->parts as $part) {
             $s = $this->node($part, $state);
-            if ($s === '') {
+            if ('' === $s) {
                 continue;
             }
             $inner = $first ? $s : Punctuation::join(Punctuation::join($inner, self::escape($node->delimiter), $this->pq()), $s, $this->pq());
             $first = false;
         }
-        if ($inner === '') {
+        if ('' === $inner) {
             return '';
         }
 
@@ -113,14 +113,15 @@ final class HtmlFormatter
             $inner = $this->quote($inner, $state['quotes'] % 2 === 0);
         }
         foreach ($wrap as [$open, $close]) {
-            $inner = $open . $inner . $close;
+            $inner = $open.$inner.$close;
         }
 
         $out = Punctuation::join(Punctuation::join(self::escape($f->prefix), $inner, $this->pq()), self::escape($f->suffix), $this->pq());
 
-        if ($f->display !== null) {
+        if (null !== $f->display) {
             $out = sprintf('<div class="csl-%s">%s</div>', $f->display->value, $out);
         }
+
         return $out;
     }
 
@@ -133,6 +134,7 @@ final class HtmlFormatter
     {
         $open = $this->locale->term($inner ? 'open-inner-quote' : 'open-quote') ?? ($inner ? '‘' : '“');
         $close = $this->locale->term($inner ? 'close-inner-quote' : 'close-quote') ?? ($inner ? '’' : '”');
-        return self::escape($open) . $s . self::escape($close);
+
+        return self::escape($open).$s.self::escape($close);
     }
 }

@@ -17,7 +17,6 @@ final class DatePart
     #[Attr] public private(set) DatePartName $name = DatePartName::YEAR;
     #[Attr] public private(set) ?string $form = null;
     #[Attr('range-delimiter')] public private(set) ?string $rangeDelimiter = null;
-
     /** Apply a style's date-part onto this localized one; affixes stay localized. */
     public function overriddenBy(self $o): self
     {

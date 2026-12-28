@@ -23,33 +23,36 @@ final class LocaleRepository
 
     public static function default(): self
     {
-        if (self::$default === null) {
+        if (null === self::$default) {
             $dir = InstalledVersions::isInstalled('citation-style-language/locales')
                 ? InstalledVersions::getInstallPath('citation-style-language/locales')
                 : null;
-            if ($dir === null || !is_dir($dir)) {
+            if (null === $dir || !is_dir($dir)) {
                 throw new \RuntimeException('citation-style-language/locales is not installed');
             }
             self::$default = new self($dir);
         }
+
         return self::$default;
     }
 
     public function load(string $lang): ?Locale
     {
         if (!array_key_exists($lang, $this->cache)) {
-            $file = $this->directory . "/locales-$lang.xml";
+            $file = $this->directory."/locales-$lang.xml";
             $this->cache[$lang] = is_file($file) ? StyleParser::parseLocale(file_get_contents($file)) : null;
         }
+
         return $this->cache[$lang];
     }
 
     public function primaryDialect(string $base): ?string
     {
-        if ($this->primaryDialects === null) {
-            $json = @file_get_contents($this->directory . '/locales.json');
+        if (null === $this->primaryDialects) {
+            $json = @file_get_contents($this->directory.'/locales.json');
             $this->primaryDialects = $json ? (json_decode($json, true)['primary-dialects'] ?? []) : [];
         }
+
         return $this->primaryDialects[$base] ?? null;
     }
 
@@ -58,9 +61,10 @@ final class LocaleRepository
     {
         $parts = preg_split('/[-_]/', $lang);
         $base = strtolower($parts[0]);
-        if (count($parts) === 1) {
+        if (1 === count($parts)) {
             return $this->primaryDialect($base) ?? $base;
         }
-        return $base . '-' . strtoupper($parts[1]);
+
+        return $base.'-'.strtoupper($parts[1]);
     }
 }

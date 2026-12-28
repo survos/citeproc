@@ -34,23 +34,25 @@ final class TextCaser
 
     public static function ucfirst(string $s): string
     {
-        return preg_replace_callback('/^(\P{L}*)(\p{L})/u', static fn ($m) => $m[1] . mb_strtoupper($m[2]), $s) ?? $s;
+        return preg_replace_callback('/^(\P{L}*)(\p{L})/u', static fn ($m) => $m[1].mb_strtoupper($m[2]), $s) ?? $s;
     }
 
     private static function capitalizeAll(string $s): string
     {
-        return preg_replace_callback('/(^|[\s\-–—\/"“‘(\[])(\p{Ll})/u', static fn ($m) => $m[1] . mb_strtoupper($m[2]), $s) ?? $s;
+        return preg_replace_callback('/(^|[\s\-–—\/"“‘(\[])(\p{Ll})/u', static fn ($m) => $m[1].mb_strtoupper($m[2]), $s) ?? $s;
     }
 
     /** Apply $fn to the first non-empty string of the tree only. */
     private static function first(Out $out, callable $fn): Out
     {
         $done = false;
+
         return $out->mapStrings(static function (string $s) use (&$done, $fn) {
-            if ($done || trim($s) === '') {
+            if ($done || '' === trim($s)) {
                 return $s;
             }
             $done = true;
+
             return $fn($s);
         });
     }
@@ -59,6 +61,7 @@ final class TextCaser
     {
         $upper = self::isAllUpper($out->plain());
         $out = $upper ? $out->mapStrings(static fn ($s) => mb_strtolower($s)) : $out;
+
         return self::first($out, self::ucfirst(...));
     }
 
@@ -70,25 +73,26 @@ final class TextCaser
         return $out->mapStrings(static function (string $s) use (&$start) {
             $tokens = preg_split('/(\s+)/u', $s, -1, PREG_SPLIT_DELIM_CAPTURE);
             foreach ($tokens as $i => $word) {
-                if (trim($word) === '') {
+                if ('' === trim($word)) {
                     continue;
                 }
                 $bare = trim($word, "\"'()[].,;:!?");
                 if ($word === mb_strtolower($word) && ($start || !in_array($bare, self::STOP_WORDS, true))) {
                     $tokens[$i] = preg_replace_callback(
                         '/(^[^\p{L}\p{N}]*|\p{L}[\-\/])(\p{Ll})/u',
-                        static fn ($m) => $m[1] . mb_strtoupper($m[2]),
+                        static fn ($m) => $m[1].mb_strtoupper($m[2]),
                         $word,
                     ) ?? $word;
                 }
-                $start = preg_match('/[:?!]$/u', $word) === 1;
+                $start = 1 === preg_match('/[:?!]$/u', $word);
             }
+
             return implode('', $tokens);
         });
     }
 
     private static function isAllUpper(string $s): bool
     {
-        return preg_match('/\p{Lu}/u', $s) === 1 && preg_match('/\p{Ll}/u', $s) === 0;
+        return 1 === preg_match('/\p{Lu}/u', $s) && 0 === preg_match('/\p{Ll}/u', $s);
     }
 }
