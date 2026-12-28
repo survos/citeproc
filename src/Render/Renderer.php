@@ -89,6 +89,9 @@ final class Renderer
             $out = $this->variable($t->variable, $t->form, $ctx);
             if (null !== $out) {
                 $ctx->markRendered($t->variable);
+                if ('citation-label' === $t->variable) {
+                    $out = Out::of([$out, $ctx->takeImplicitYearSuffix()]);
+                }
             }
         } elseif (null !== $t->macro) {
             $macro = $this->style->macro($t->macro);
@@ -134,13 +137,33 @@ final class Renderer
             'citation-number' => $ctx->citationNumber > 0 ? (string) $ctx->citationNumber : null,
             'locator' => isset($ctx->cite['locator']) && '' !== $ctx->cite['locator'] ? (string) $ctx->cite['locator'] : null,
             'first-reference-note-number' => isset($ctx->cite['first-reference-note-number']) ? (string) $ctx->cite['first-reference-note-number'] : null,
-            'year-suffix' => $ctx->cite['year-suffix'] ?? null,
+            'year-suffix' => $ctx->cite['year-suffix'] ?? $ctx->state?->yearSuffix,
+            'citation-label' => $ctx->item->string('citation-label') ?? self::citationLabel($ctx->item),
             'page-first' => ($p = $ctx->item->string('page-first') ?? $ctx->item->string('page')) !== null
                 ? (preg_match('/^\s*([a-zA-Z]*\d+[a-zA-Z]*)/', $p, $m) ? $m[1] : $p) : null,
             default => TermForm::SHORT === $form
                 ? ($ctx->item->string($name.'-short') ?? $ctx->item->string($name))
                 : $ctx->item->string($name),
         };
+    }
+
+    /** citeproc-js's default trigraph: "Asth00", "BrCh98", "DEFG26". */
+    private static function citationLabel(Item $item): ?string
+    {
+        $names = array_find(array_map($item->names(...), Item::NAME_VARIABLES), static fn ($n) => [] !== $n) ?? [];
+        $names = array_slice($names, 0, 4);
+        if ([] === $names) {
+            return null;
+        }
+        $length = [1 => 4, 2 => 2, 3 => 2, 4 => 1][count($names)];
+        $label = '';
+        foreach ($names as $i => $n) {
+            // three names share four letters: Aa + A + A
+            $label .= mb_substr('' !== $n->family ? $n->family : $n->literal, 0, 3 === count($names) && $i > 0 ? 1 : $length);
+        }
+        $year = $item->date('issued')?->start[0];
+
+        return $label.(null === $year ? '' : substr((string) $year, -2));
     }
 
     public function hasVariable(string $name, Context $ctx): bool
@@ -150,7 +173,7 @@ final class Renderer
         }
 
         return match ($name) {
-            'locator', 'citation-number', 'first-reference-note-number', 'year-suffix', 'page-first' => null !== $this->variableValue($name, TermForm::LONG, $ctx),
+            'locator', 'citation-number', 'first-reference-note-number', 'year-suffix', 'citation-label', 'page-first' => null !== $this->variableValue($name, TermForm::LONG, $ctx),
             default => $ctx->item->has($name),
         };
     }
@@ -221,7 +244,7 @@ final class Renderer
             };
         }
         if (null !== $b->disambiguate) {
-            $results[] = !empty($ctx->cite['disambiguate']) === $b->disambiguate;
+            $results[] = (++$ctx->conditionsTested <= ($ctx->state->conditions ?? 0)) === $b->disambiguate;
         }
         if ([] === $results) {
             return false;

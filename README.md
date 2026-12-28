@@ -27,11 +27,12 @@ composer spec               # pass counts per category (bin/spec-report --failur
 composer test               # unit tests + every fixture in tests/Spec/passing.txt (the ratchet)
 ```
 
-577 of the 802 runnable test-suite fixtures pass (71.9%), on PHP 8.4 and 8.6. 43 more are skipped because they need harness features not built yet (CITATIONS, BIBENTRIES, ABBREVIATIONS).
+633 of the 802 runnable test-suite fixtures pass (78.9%), on PHP 8.4 and 8.6. 43 more are skipped because they need harness features not built yet (CITATIONS, BIBENTRIES, ABBREVIATIONS).
+
+Disambiguation (more names, given names, `disambiguate` conditions, year suffixes) compares all the items you pass, so give `citation()` and `bibliography()` the same full `$items` list. Otherwise their 2020a/2020b suffixes can disagree.
 
 Not yet implemented:
-- disambiguation (add-names, add-givenname, year-suffix)
-- cite collapsing
+- cite collapsing and grouping ("Smith 2000a, 2000b")
 - subsequent-author-substitute
 - the CITATIONS (note number) harness
 
@@ -42,4 +43,4 @@ Not yet implemented:
 | `src/Style` | style model and `StyleParser`: Style, Macro, Citation, Bibliography, Layout, Sort, Formatting, NameOptions, `Node/*`, `Enum/*` |
 | `src/Locale` | Locale, Term, LocaleChain (CSL locale fallback, ordinals), LocaleRepository (citation-style-language/locales) |
 | `src/Data` | CSL-JSON Item, Name (particle parsing), DateValue (date-parts, raw, EDTF) |
-| `src/Render` | Renderer, NamesRenderer, DateRenderer, Sorter, Out tree, HtmlFormatter, Punctuation, TextCaser |
+| `src/Render` | Renderer, NamesRenderer, DateRenderer, Disambiguator, Sorter, Out tree, HtmlFormatter, Punctuation, TextCaser |

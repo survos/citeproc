@@ -49,7 +49,7 @@ final class NamesRenderer
                 continue;
             }
             if (NameForm::COUNT === $options->form) {
-                $total += count($this->truncate($values, $options, $ctx)[0]);
+                $total += count($this->truncate($values, $options, $ctx, null)[0]);
                 $ctx->markRendered($variable);
                 continue;
             }
@@ -107,13 +107,16 @@ final class NamesRenderer
      *
      * @return array{list<NameValue>, bool, ?NameValue} shown names, whether et-al applies, last name for et-al-use-last
      */
-    private function truncate(array $values, NameOptions $o, Context $ctx): array
+    private function truncate(array $values, NameOptions $o, Context $ctx, ?int $list): array
     {
         $min = $o->etAlMin;
         $first = $o->etAlUseFirst;
-        if ($ctx->position() >= Renderer::POSITION_SUBSEQUENT && Mode::CITATION === $ctx->mode) {
+        if ($ctx->probe || ($ctx->position() >= Renderer::POSITION_SUBSEQUENT && Mode::CITATION === $ctx->mode)) {
             $min = $o->etAlSubsequentMin ?? $min;
             $first = $o->etAlSubsequentUseFirst ?? $first;
+        }
+        if (null !== $list && null !== $first && Mode::CITATION === $ctx->mode) {
+            $first = max($first, $ctx->state->names[$list] ?? 0);
         }
         if (null !== $min && null !== $first && $first > 0 && count($values) >= $min && count($values) > $first) {
             $last = $o->etAlUseLast && count($values) >= $first + 2 ? $values[count($values) - 1] : null;
@@ -127,7 +130,13 @@ final class NamesRenderer
     /** @param list<NameValue> $values */
     private function nameList(array $values, Node\Name $name, NameOptions $o, ?Node\EtAl $etAl, Context $ctx): ?Out
     {
-        [$shown, $truncated, $last] = $this->truncate($values, $o, $ctx);
+        $list = $ctx->nameListCount++;
+        [$shown, $truncated, $last] = $this->truncate($values, $o, $ctx, $list);
+        if ($ctx->probe) {
+            $ctx->namesShown[$list] = count($shown);
+            $ctx->nameLists[$list] = array_map(fn (NameValue $n) => $this->levels($n, $name, $o, $ctx), $values);
+        }
+        $given = Mode::CITATION === $ctx->mode ? $ctx->state->given[$list] ?? [] : [];
         $delimiter = $o->delimiter ?? ', ';
 
         $rendered = [];
@@ -135,7 +144,7 @@ final class NamesRenderer
         foreach ($shown as $i => $n) {
             $inv = NameAsSortOrder::ALL === $o->nameAsSortOrder
                 || (NameAsSortOrder::FIRST === $o->nameAsSortOrder && 0 === $i);
-            $rendered[] = $this->name($n, $name, $o, $inv && NameForm::SHORT !== $o->form, $ctx);
+            $rendered[] = $this->name($n, $name, self::expand($o, $given[$i] ?? 0), $inv && NameForm::SHORT !== $o->form, $ctx);
             $inverted[] = $inv && NameForm::SHORT !== $o->form && !$n->isLiteral();
         }
         $rendered = array_values(array_filter($rendered));
@@ -190,6 +199,33 @@ final class NamesRenderer
         }
 
         return $this->r->decorate(new Out($this->mergeStrings($parts)), $name->formatting, $ctx);
+    }
+
+    /**
+     * Options that show more of the given name, for disambiguation. A short name goes to initials
+     * (if the style has initialize-with) and then to the full given name; initials go to the full name.
+     */
+    private static function expand(NameOptions $o, int $level): NameOptions
+    {
+        if (0 === $level) {
+            return $o;
+        }
+        $initials = NameForm::SHORT === $o->form && null !== $o->initializeWith && false !== $o->initialize;
+
+        return $o->merge(new NameOptions(form: NameForm::LONG, initialize: $initials && 1 === $level ? null : false));
+    }
+
+    /** @return non-empty-list<string> the name as it reads at each level, up to the full given name */
+    private function levels(NameValue $n, Node\Name $name, NameOptions $o, Context $ctx): array
+    {
+        $initializes = null !== $o->initializeWith && false !== $o->initialize;
+        $max = (NameForm::SHORT === $o->form ? 1 : 0) + ($initializes ? 1 : 0);
+        $out = [];
+        for ($level = 0; $level <= $max; ++$level) {
+            $out[] = $this->name($n, $name, self::expand($o, $level), false, $ctx)?->plain() ?? '';
+        }
+
+        return $out;
     }
 
     /** @param list<Out|string> $parts */

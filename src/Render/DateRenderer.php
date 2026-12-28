@@ -42,10 +42,15 @@ final class DateRenderer
             return new Out([$value->sortKey()]);
         }
 
+        $done = $ctx->yearSuffixDone;
+        $ctx->yearSuffixDone = $done || 'accessed' === $date->variable;
         $out = $value->isRange()
             ? $this->range($value, $parts, $delimiter, $ctx)
             : $this->single($value->start, $value->season, $parts, $delimiter, $ctx);
 
+        if ('accessed' === $date->variable) {
+            $ctx->yearSuffixDone = $done;
+        }
         if (null === $out) {
             return null;
         }
@@ -123,7 +128,7 @@ final class DateRenderer
         [$year, $month, $day] = $d;
         $form = $p->form;
         $s = match ($p->name) {
-            DatePartName::YEAR => null === $year ? null : $this->year($year, $form, $ctx),
+            DatePartName::YEAR => null === $year ? null : $this->year($year, $form, $ctx).$ctx->takeImplicitYearSuffix(),
             DatePartName::MONTH => null !== $month
                 ? $this->month($month, $form, $ctx)
                 : (null !== $season && null !== $year ? $this->season($season, $form, $ctx) : null),
@@ -203,7 +208,11 @@ final class DateRenderer
         $rangeDelimiter = $this->find($parts, $largest)?->rangeDelimiter ?? '–';
 
         if ('year' === $largest) {
+            // "1998–1999a": the first year leaves the suffix to the last one
+            $done = $ctx->yearSuffixDone;
+            $ctx->yearSuffixDone = true;
             $a = $this->single($start, $v->season, $parts, $delimiter, $ctx, stripLastSuffix: true);
+            $ctx->yearSuffixDone = $done;
             $b = $this->single($end, null, $parts, $delimiter, $ctx, stripFirstPrefix: true);
 
             return Out::of([$a, $rangeDelimiter, $b]);

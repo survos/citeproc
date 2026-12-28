@@ -20,6 +20,17 @@ final class Context
     /** variables rendered while trying a substitute branch */
     public ?array $recording = null;
 
+    /** disambiguate="true" conditions met so far */
+    public int $conditionsTested = 0;
+    /** name lists rendered so far */
+    public int $nameListCount = 0;
+    /** @var list<list<list<string>>> when probing: name list => name => its text at each given-name level */
+    public array $nameLists = [];
+    /** @var list<int> when probing: name list => names shown before et al. */
+    public array $namesShown = [];
+    /** a year suffix appears once per cite, on the first year; ranges hold it for their last year */
+    public bool $yearSuffixDone = false;
+
     /**
      * @param array<string,mixed> $cite citation-item data: locator, label, prefix, suffix, position
      */
@@ -33,6 +44,9 @@ final class Context
         public readonly bool $sorting = false,
         /** for sort keys: names-min / names-use-first override */
         public readonly ?NameOptions $nameOverride = null,
+        public readonly ?CiteState $state = null,
+        /** rendering only to compare cites: records name lists, and shortens them as in subsequent cites */
+        public readonly bool $probe = false,
     ) {
     }
 
@@ -62,6 +76,17 @@ final class Context
         }
 
         return str_starts_with(strtolower($lang), 'en');
+    }
+
+    /** The year suffix to append to a rendered year (or citation label), at most once per cite. */
+    public function takeImplicitYearSuffix(): string
+    {
+        if ($this->yearSuffixDone || null === $this->state || !$this->state->implicitSuffix) {
+            return '';
+        }
+        $this->yearSuffixDone = true;
+
+        return $this->state->yearSuffix ?? '';
     }
 
     public function position(): int

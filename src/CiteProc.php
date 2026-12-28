@@ -7,7 +7,9 @@ namespace Survos\CiteProc;
 use Survos\CiteProc\Data\Item;
 use Survos\CiteProc\Locale\LocaleChain;
 use Survos\CiteProc\Locale\LocaleRepository;
+use Survos\CiteProc\Render\CiteState;
 use Survos\CiteProc\Render\Context;
+use Survos\CiteProc\Render\Disambiguator;
 use Survos\CiteProc\Render\HtmlFormatter;
 use Survos\CiteProc\Render\Markup;
 use Survos\CiteProc\Render\Mode;
@@ -34,6 +36,9 @@ final class CiteProc
     /** @var list<array{id:string, locator:?string, citation:int}> cites already processed, for positions */
     private array $history = [];
     private int $citationIndex = 0;
+
+    /** @var array{list<array<string,mixed>>, array<string, CiteState>}|null the last items disambiguated */
+    private ?array $disambiguated = null;
 
     public function __construct(Style|string $style, ?string $lang = null, ?LocaleRepository $locales = null)
     {
@@ -73,11 +78,12 @@ final class CiteProc
         $sorter = new Sorter($this->renderer, $this->locale);
         $sorted = $sorter->sort($bib->sort, $numbered, Mode::BIBLIOGRAPHY, static fn ($e) => [$e[0], [], $e[1]]);
 
+        $states = $this->states($items, $numbered);
         $layout = $bib->layout;
         $secondFieldAlign = $bib->secondFieldAlign;
         $entries = [];
         foreach ($sorted as [$item, $number]) {
-            $ctx = new Context($this->style, $this->locale, $item, Mode::BIBLIOGRAPHY, [], $number);
+            $ctx = new Context($this->style, $this->locale, $item, Mode::BIBLIOGRAPHY, [], $number, state: $states[$item->id()] ?? null);
             if (null !== $secondFieldAlign) {
                 $entries[] = $this->alignedEntry($layout, $ctx);
                 continue;
@@ -102,13 +108,15 @@ final class CiteProc
     public function citation(array $cites, array $items): string
     {
         $byId = [];
-        foreach ($this->numbered($items) as [$item, $number]) {
+        $numbered = $this->numbered($items);
+        foreach ($numbered as [$item, $number]) {
             $byId[$item->id()] = [$item, $number];
         }
         $citation = $this->style->citation;
         if (null === $citation) {
             return '';
         }
+        $states = $this->states($items, $numbered);
         $entries = [];
         foreach ($cites as $cite) {
             $id = (string) ($cite['id'] ?? '');
@@ -125,7 +133,7 @@ final class CiteProc
         foreach ($entries as $i => [$item, $cite, $number]) {
             $cite['position'] = $this->position($item->id(), $cite, 0 === $i, count($entries));
             $this->history[] = ['id' => $item->id(), 'locator' => isset($cite['locator']) ? (string) $cite['locator'] : null, 'citation' => $this->citationIndex];
-            $ctx = new Context($this->style, $this->locale, $item, Mode::CITATION, $cite, $number);
+            $ctx = new Context($this->style, $this->locale, $item, Mode::CITATION, $cite, $number, state: $states[$item->id()] ?? null);
             $out = $this->renderer->nodes($citation->layout->children, $ctx);
             if (null === $out) {
                 continue;
@@ -149,6 +157,21 @@ final class CiteProc
     {
         $this->history = [];
         $this->citationIndex = 0;
+    }
+
+    /**
+     * @param list<array<string,mixed>> $items
+     * @param list<array{Item,int}>     $numbered
+     *
+     * @return array<string, CiteState> by item id
+     */
+    private function states(array $items, array $numbered): array
+    {
+        if (null === $this->disambiguated || $this->disambiguated[0] !== $items) {
+            $this->disambiguated = [$items, new Disambiguator($this->renderer, $this->locale)->states($numbered)];
+        }
+
+        return $this->disambiguated[1];
     }
 
     /** @return list<array{Item,int}> items with citation numbers (bibliography order unless sorted by citation-number) */
