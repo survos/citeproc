@@ -1,0 +1,52 @@
+{
+    "name": "survos/citeproc",
+    "description": "Spec-first CSL 1.0.2 citation processor for PHP 8.4+, built on sabre/xml, with forward support for the CSL 1.1 draft",
+    "type": "library",
+    "license": "MIT",
+    "keywords": [
+        "csl",
+        "citation",
+        "bibliography",
+        "citeproc",
+        "citation-style-language"
+    ],
+    "authors": [
+        {
+            "name": "Tac Tacelosky"
+        }
+    ],
+    "require": {
+        "php": "^8.4",
+        "ext-intl": "*",
+        "ext-mbstring": "*",
+        "citation-style-language/locales": "^0.0.107",
+        "composer-runtime-api": "^2.0",
+        "survos/xml-mapper": "^2.47.29"
+    },
+    "require-dev": {
+        "citation-style-language/styles": "^1.0",
+        "phpunit/phpunit": "^13.0"
+    },
+    "suggest": {
+        "citation-style-language/styles": "The official CSL style repository, loadable by id via StyleRepository"
+    },
+    "autoload": {
+        "psr-4": {
+            "Survos\\CiteProc\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Survos\\CiteProc\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "fetch-test-suite": "test -d var/test-suite || git clone --depth 1 https://github.com/citation-style-language/test-suite.git var/test-suite",
+        "test": "phpunit",
+        "spec": "php bin/spec-report"
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable"
+}
